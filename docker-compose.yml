@@ -8,7 +8,12 @@ services:
       - "8888:8080"
     environment:
       - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka-1:9092,kafka-2:9092,kafka-3:9092
-      - KAFKA_CLUSTERS_0_NAME=kraft-dev 
+      - KAFKA_CLUSTERS_0_NAME=kraft-dev
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME=connect
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS=http://kafka-connect:8083
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
     networks:
       - kafka-network
 
@@ -134,6 +139,108 @@ services:
     networks:
       - kafka-network
 
+  postgres:
+    image: debezium/postgres:16
+    hostname: postgres
+    container_name: postgres
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres-user
+      POSTGRES_PASSWORD: postgres-pw
+      POSTGRES_DB: shop
+    volumes:
+      - ./infra/postgres/custom-config.conf:/etc/postgresql/postgresql.conf
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d
+      - postgres_data:/var/lib/postgresql/data
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres-user -d shop" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - kafka-network
+
+  kafka-connect:
+    image: debezium/connect:2.7.3.Final
+    container_name: kafka-connect
+    restart: always
+    ports:
+      - "8083:8083"
+      - "9404:9404"
+    environment:
+      BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      GROUP_ID: debezium-connect-cluster
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      ADVERTISED_HOST_NAME: kafka-connect
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: "3"
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: "3"
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: "3"
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      # jmx_prometheus_javaagent примонтирован отдельно (в образе debezium/connect:2.7.3.Final
+      # его нет в /kafka/libs, поэтому встроенный флаг ENABLE_JMX_EXPORTER не работает)
+      KAFKA_OPTS: "-javaagent:/kafka/libs/jmx_prometheus_javaagent.jar=9404:/kafka/config/metrics.yaml"
+    volumes:
+      - ./infra/monitoring/jmx-exporter/jmx_prometheus_javaagent.jar:/kafka/libs/jmx_prometheus_javaagent.jar
+      - ./infra/monitoring/jmx-exporter/kafka-connect-metrics.yaml:/kafka/config/metrics.yaml
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8083/connectors" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - kafka-network
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - kafka-network
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - kafka-network
+
   kafka-app:
     build:
       context: .
@@ -166,3 +273,6 @@ volumes:
   kafka1_data:
   kafka2_data:
   kafka3_data:
+  postgres_data:
+  prometheus_data:
+  grafana_data:

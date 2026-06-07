@@ -1,0 +1,72 @@
+{
+  "title": "Kafka Connect / Debezium Overview",
+  "uid": "kafka-connect-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Kafka Connect target up",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "up{job=\"kafka-connect\"}", "legendFormat": "kafka-connect" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Source record poll rate (records/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "kafka_connect_source_task_source_record_poll_rate", "legendFormat": "{{connector}} / {{task}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Source record write rate (records/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 0 },
+      "targets": [
+        { "expr": "kafka_connect_source_task_source_record_write_rate", "legendFormat": "{{connector}} / {{task}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Poll batch avg time (ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "kafka_connect_source_task_poll_batch_avg_time_ms", "legendFormat": "{{connector}} / {{task}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Task errors (total)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 9, "y": 8 },
+      "targets": [
+        { "expr": "kafka_connect_task_error_total_error_logged", "legendFormat": "{{connector}} / {{task}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Connector startup attempts (total)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 0, "y": 14 },
+      "targets": [
+        { "expr": "kafka_connect_connector_connector_startup_attempts_total", "legendFormat": "{{connector}}" }
+      ]
+    }
+  ]
+}

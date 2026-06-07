@@ -1,0 +1,44 @@
+# Конфигурация Prometheus JMX Exporter (javaagent), встроенного в образ debezium/connect.
+# Включается переменной окружения ENABLE_JMX_EXPORTER=true, слушает порт 9404.
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+
+rules:
+  # Метрики коннекторов и задач Kafka Connect (статус, частота ошибок, число задач и т.д.)
+  - pattern: "kafka.connect<type=connector-metrics, connector=(.+)><>([a-z-]+)"
+    name: "kafka_connect_connector_$2"
+    labels:
+      connector: "$1"
+
+  - pattern: "kafka.connect<type=connector-task-metrics, connector=(.+), task=(.+)><>([a-z-]+)"
+    name: "kafka_connect_connector_task_$3"
+    labels:
+      connector: "$1"
+      task: "$2"
+
+  - pattern: "kafka.connect<type=task-error-metrics, connector=(.+), task=(.+)><>([a-z-]+)"
+    name: "kafka_connect_task_error_$3"
+    labels:
+      connector: "$1"
+      task: "$2"
+
+  - pattern: "kafka.connect<type=source-task-metrics, connector=(.+), task=(.+)><>([a-z-]+)"
+    name: "kafka_connect_source_task_$3"
+    labels:
+      connector: "$1"
+      task: "$2"
+
+  - pattern: "kafka.connect<type=sink-task-metrics, connector=(.+), task=(.+)><>([a-z-]+)"
+    name: "kafka_connect_sink_task_$3"
+    labels:
+      connector: "$1"
+      task: "$2"
+
+  - pattern: "kafka.connect<type=worker-metrics><>([a-z-]+)"
+    name: "kafka_connect_worker_$1"
+
+  - pattern: "kafka.connect<type=worker-rebalance-metrics><>([a-z-]+)"
+    name: "kafka_connect_worker_rebalance_$1"
+
+  # Остальные JMX-метрики JVM/Kafka Connect — общим правилом в исходном виде
+  - pattern: ".*"

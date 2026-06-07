@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Метрики Kafka Connect (Debezium) — отдаются javaagent'ом jmx_prometheus_javaagent
+  # из образа debezium/connect (ENABLE_JMX_EXPORTER=true, порт 9404)
+  - job_name: "kafka-connect"
+    static_configs:
+      - targets: ["kafka-connect:9404"]
+
+  # Метрики самого Prometheus
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
